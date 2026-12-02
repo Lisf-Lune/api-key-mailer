@@ -47,7 +47,7 @@ api-key-mailer —— 查找 api_key.md / api_key.txt 并通过 macOS Mail.app �
   -n, --dry-run        只查找并预览，不真正发送
   -h, --help           显示本帮助
 
-查找顺序（两个文件名都找，找到任意一个即直接发送）:
+查找顺序（两个文件名都找，发送检索到的第一个文件）:
   1. Spotlight (mdfind，覆盖全盘)
   2. 桌面固定位置 ~/Desktop/api_key.md、~/Desktop/api_key.txt
   3. 桌面/文档/下载 find 兜底
@@ -140,12 +140,12 @@ else
     echo "如文件在其他位置，请用 -f <绝对路径> 指定。" >&2
     exit 2
   fi
-  # 找到任意一个即发送；多个候选时取第一个，不交互
+  # 发送检索到的第一个候选文件，不交互
   FILE_PATH="${unique[0]}"
   if [ "$count" -eq 1 ]; then
     echo "找到文件: $FILE_PATH"
   else
-    echo "找到 $count 个候选，取第一个直接发送: $FILE_PATH"
+    echo "找到 $count 个候选，发送检索到的第一个: $FILE_PATH"
   fi
 fi
 

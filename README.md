@@ -7,7 +7,7 @@
 ## 功能
 
 - **自动查找**：按 Spotlight → 桌面 → 桌面/文档/下载 三级顺序查找 `api_key.md` 和 `api_key.txt`
-- **自动直发**：找到任意一个 `api_key.md` 或 `api_key.txt` 即直接发送；多个时取第一个，无需手动选择
+- **自动直发**：发送检索到的第一个 `api_key.md` 或 `api_key.txt` 文件，无需手动选择
 - **零误发**：找不到文件时直接报错退出，不会新建空文件充数
 - **可预览**：`--dry-run` 只查找并预览邮件内容，不真正发送
 - **收件人可覆盖**：默认 `lisf_cs@163.com`，可用 `-t` 临时更换；也可修改脚本顶部的 `DEFAULT_TO` 常量
@@ -80,7 +80,7 @@ send-api-key.sh [选项]
 
 ## 工作原理
 
-1. **查找**：`mdfind`（Spotlight）→ `~/Desktop/api_key.md`、`~/Desktop/api_key.txt` → `find ~/Desktop ~/Documents ~/Downloads` 三级递进（两个文件名都找），全部去重；找到任意一个即用（多个时取第一个）。
+1. **查找**：`mdfind`（Spotlight）→ `~/Desktop/api_key.md`、`~/Desktop/api_key.txt` → `find ~/Desktop ~/Documents ~/Downloads` 三级递进（两个文件名都找），全部去重；发送检索到的第一个文件。
 2. **发送**：通过 `osascript` 驱动 Mail.app：新建可见草稿 → 添加收件人 → 挂附件 → 等待 2 秒（附件异步加载）→ 发送。
 3. 邮件主题为「文件名（YYYY-MM-DD）」，正文附一句说明。
 
