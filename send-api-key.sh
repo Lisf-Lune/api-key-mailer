@@ -2,6 +2,9 @@
 #
 # api-key-mailer —— 查找 api_key.md / api_key.txt，并作为附件通过 macOS Mail.app 发送
 #
+# 说明: 文件名 api_key.md / api_key.txt 只是区分文件的代称，
+#       不代表文件的内容，也不代表特定的文件。
+#
 # 用法:
 #   ./send-api-key.sh                 自动查找并发送到默认收件人
 #   ./send-api-key.sh -n              dry-run：只查找并预览，不发送
@@ -11,7 +14,7 @@
 # 退出码:
 #   0  成功发出
 #   1  参数错误 / 指定文件不存在 / 非 macOS 环境
-#   2  未找到文件，或多个候选但无法交互选择
+#   2  未找到文件
 #   3  Mail.app 未配置邮箱账户 (NO_ACCOUNT)
 #   4  其他发送失败
 
@@ -44,10 +47,14 @@ api-key-mailer —— 查找 api_key.md / api_key.txt 并通过 macOS Mail.app �
   -n, --dry-run        只查找并预览，不真正发送
   -h, --help           显示本帮助
 
-查找顺序（两个文件名都找）:
+查找顺序（两个文件名都找，找到任意一个即直接发送）:
   1. Spotlight (mdfind，覆盖全盘)
   2. 桌面固定位置 ~/Desktop/api_key.md、~/Desktop/api_key.txt
   3. 桌面/文档/下载 find 兜底
+
+说明:
+  api_key.md / api_key.txt 只是区分文件的代称，不代表文件的内容，
+  也不代表特定的文件。
 EOF
 }
 
@@ -132,30 +139,13 @@ else
     echo "ERROR: 未找到 api_key.md / api_key.txt（已搜索 Spotlight、桌面、文档、下载）。" >&2
     echo "如文件在其他位置，请用 -f <绝对路径> 指定。" >&2
     exit 2
-  elif [ "$count" -eq 1 ]; then
-    FILE_PATH="${unique[0]}"
+  fi
+  # 找到任意一个即发送；多个候选时取第一个，不交互
+  FILE_PATH="${unique[0]}"
+  if [ "$count" -eq 1 ]; then
     echo "找到文件: $FILE_PATH"
   else
-    # 找到多个候选：列出让人选，绝不猜
-    echo "找到 $count 个候选:"
-    i=1
-    for p in ${unique[@]+"${unique[@]}"}; do
-      printf '  [%d] %s\n' "$i" "$p"
-      i=$((i + 1))
-    done
-    if [ ! -t 0 ]; then
-      echo "ERROR: 非交互模式无法选择，请用 -f <绝对路径> 指定其一。" >&2
-      exit 2
-    fi
-    while :; do
-      printf '输入序号 [1-%d]: ' "$count"
-      read -r choice || { echo; echo "ERROR: 已取消。" >&2; exit 2; }
-      if [ "$choice" -ge 1 ] 2>/dev/null && [ "$choice" -le "$count" ] 2>/dev/null; then
-        break
-      fi
-      echo "无效输入，请输入 1-$count 之间的数字。"
-    done
-    FILE_PATH="${unique[$((choice - 1))]}"
+    echo "找到 $count 个候选，取第一个直接发送: $FILE_PATH"
   fi
 fi
 
