@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# api-key-mailer —— 查找 api_key.md，并作为附件通过 macOS Mail.app 发送
+# api-key-mailer —— 查找 api_key.md / api_key.txt，并作为附件通过 macOS Mail.app 发送
 #
 # 用法:
 #   ./send-api-key.sh                 自动查找并发送到默认收件人
@@ -17,12 +17,23 @@
 
 set -euo pipefail
 
-DEFAULT_FILE_NAME="api_key.md"
+DEFAULT_FILE_NAMES="api_key.md api_key.txt"
 DEFAULT_TO="lisf_cs@163.com"
+
+# basename 是否是目标文件名之一
+is_target_name() {
+  local base="$1" name
+  for name in $DEFAULT_FILE_NAMES; do
+    if [ "$base" = "$name" ]; then
+      return 0
+    fi
+  done
+  return 1
+}
 
 usage() {
   cat <<'EOF'
-api-key-mailer —— 查找 api_key.md 并通过 macOS Mail.app 发送
+api-key-mailer —— 查找 api_key.md / api_key.txt 并通过 macOS Mail.app 发送
 
 用法:
   send-api-key.sh [选项]
@@ -33,9 +44,9 @@ api-key-mailer —— 查找 api_key.md 并通过 macOS Mail.app 发送
   -n, --dry-run        只查找并预览，不真正发送
   -h, --help           显示本帮助
 
-查找顺序:
+查找顺序（两个文件名都找）:
   1. Spotlight (mdfind，覆盖全盘)
-  2. 桌面固定位置 ~/Desktop/api_key.md
+  2. 桌面固定位置 ~/Desktop/api_key.md、~/Desktop/api_key.txt
   3. 桌面/文档/下载 find 兜底
 EOF
 }
@@ -80,23 +91,29 @@ else
   candidates=()
 
   # 1) Spotlight：最快，覆盖全盘（-name 是包含匹配，须再过滤精确文件名）
-  while IFS= read -r p; do
-    if [ -n "$p" ] && [ -f "$p" ] && [ "$(basename "$p")" = "$DEFAULT_FILE_NAME" ]; then
-      candidates+=("$p")
-    fi
-  done < <(mdfind -name "$DEFAULT_FILE_NAME" 2>/dev/null || true)
+  for fname in $DEFAULT_FILE_NAMES; do
+    while IFS= read -r p; do
+      if [ -n "$p" ] && [ -f "$p" ] && is_target_name "$(basename "$p")"; then
+        candidates+=("$p")
+      fi
+    done < <(mdfind -name "$fname" 2>/dev/null || true)
+  done
 
   # 2) 已知常见位置
-  if [ -f "$HOME/Desktop/$DEFAULT_FILE_NAME" ]; then
-    candidates+=("$HOME/Desktop/$DEFAULT_FILE_NAME")
-  fi
+  for fname in $DEFAULT_FILE_NAMES; do
+    if [ -f "$HOME/Desktop/$fname" ]; then
+      candidates+=("$HOME/Desktop/$fname")
+    fi
+  done
 
   # 3) find 兜底（Spotlight 索引关闭或未建时仍能找到）
-  while IFS= read -r p; do
-    if [ -n "$p" ] && [ -f "$p" ] && [ "$(basename "$p")" = "$DEFAULT_FILE_NAME" ]; then
-      candidates+=("$p")
-    fi
-  done < <(find "$HOME/Desktop" "$HOME/Documents" "$HOME/Downloads" -type f -name "$DEFAULT_FILE_NAME" 2>/dev/null || true)
+  for fname in $DEFAULT_FILE_NAMES; do
+    while IFS= read -r p; do
+      if [ -n "$p" ] && [ -f "$p" ] && is_target_name "$(basename "$p")"; then
+        candidates+=("$p")
+      fi
+    done < <(find "$HOME/Desktop" "$HOME/Documents" "$HOME/Downloads" -type f -name "$fname" 2>/dev/null || true)
+  done
 
   # 去重，保持首次出现的顺序
   unique=()
@@ -112,7 +129,7 @@ else
 
   count=${#unique[@]}
   if [ "$count" -eq 0 ]; then
-    echo "ERROR: 未找到 ${DEFAULT_FILE_NAME}（已搜索 Spotlight、桌面、文档、下载）。" >&2
+    echo "ERROR: 未找到 api_key.md / api_key.txt（已搜索 Spotlight、桌面、文档、下载）。" >&2
     echo "如文件在其他位置，请用 -f <绝对路径> 指定。" >&2
     exit 2
   elif [ "$count" -eq 1 ]; then
